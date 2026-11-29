@@ -1,5 +1,5 @@
-/* GT Basketball · Tactical Board · offline cache v9 · usable court outside lanes */
-const CACHE='gt-basketball-claude-base-v9';
+/* GT Basketball · Tactical Board · offline cache v10 · iPad outside lanes and inbounds positioning */
+const CACHE='gt-basketball-claude-base-v10';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./brand.svg','./icon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);await cache.addAll(ASSETS);await self.skipWaiting();
