@@ -356,13 +356,16 @@ function snap(){return JSON.stringify(state)}
 function commit(before){ if(before!==snap()){hist.push(before); if(hist.length>80)hist.shift(); future.length=0; save();} syncUI(); }
 
 let mode='move', dpr=1, s=1, ox=0, oy=0, horiz=false, L=47, cw=0, ch=0;
-
+// Área de salida: espacio REAL para una ficha fuera de cada línea.
+// Se escala toda la cancha sin deformar ni el centro ni los logos.
+const OUTSIDE_LANE=3.6;
 function layout(){
   T=THEMES[state.theme]||THEMES.crema;
   const r=wrap.getBoundingClientRect(); cw=r.width; ch=r.height; dpr=window.devicePixelRatio||1;
   if(!cw||!ch) return;
   cv.width=Math.round(cw*dpr); cv.height=Math.round(ch*dpr);
-  L=state.full?94:47; const pad=1.6, a=W+pad*2, b=L+pad*2;
+  L=state.full?94:47;
+  const a=W+2*OUTSIDE_LANE, b=L+2*OUTSIDE_LANE;
   const sv=Math.min(cw/a,ch/b), sh=Math.min(cw/b,ch/a);
   horiz=sh>sv*1.05; s=horiz?sh:sv;
   if(horiz){ox=(cw-L*s)/2; oy=(ch-W*s)/2;} else {ox=(cw-W*s)/2; oy=(ch-L*s)/2;}
@@ -372,6 +375,15 @@ function layout(){
 }
 const toS=(x,y)=>horiz?[ox+s*y,oy+s*(W-x)]:[ox+s*x,oy+s*y];
 const toL=(X,Y)=>horiz?[W-(Y-oy)/s,(X-ox)/s]:[(X-ox)/s,(Y-oy)/s];
+// Rectángulo lógico visible: incluye el tabloncillo exterior, incluso en iPad
+// horizontal, y permite escribir y mover fichas en todas las zonas visibles.
+function visibleBounds(){
+  const pts=[[0,0],[cw,0],[0,ch],[cw,ch]].map(([x,y])=>toL(x,y));
+  return {
+    x0:Math.min(...pts.map(p=>p[0])),x1:Math.max(...pts.map(p=>p[0])),
+    y0:Math.min(...pts.map(p=>p[1])),y1:Math.max(...pts.map(p=>p[1]))
+  };
+}
 function setT(){ if(horiz) ctx.setTransform(0,-s*dpr,s*dpr,0,ox*dpr,(oy+W*s)*dpr); else ctx.setTransform(s*dpr,0,0,s*dpr,ox*dpr,oy*dpr); }
 
 function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
@@ -387,28 +399,29 @@ function halfEnd(){
   ctx.strokeStyle=T.rim; ctx.beginPath(); ctx.arc(25,5.25,.75,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle=T.line;
   [7,8,11,14].forEach(y=>{line(16.3,y,17,y);line(33,y,33.7,y);});
 }
-function woodFloor(){
+function woodFloor(bounds){
   let seed=11; const rnd=()=>{seed=(seed*16807)%2147483647; return seed/2147483647;};
-  const pw=.85;
-  for(let x=-3;x<W+3;x+=pw){
-    let y=-3-rnd()*10;
-    while(y<L+3){ const len=7+rnd()*16, r=rnd();
+  const pw=.85, x0=Math.floor(bounds.x0/pw)*pw, y0=Math.floor(bounds.y0/14)*14-14;
+  // Mismo material continuo dentro y fuera de las líneas. No es un marco decorativo.
+  for(let x=x0;x<bounds.x1+1;x+=pw){
+    let y=y0-rnd()*9;
+    while(y<bounds.y1+1){ const len=7+rnd()*16, r=rnd();
       ctx.fillStyle=r<.34?T.plankA:r<.67?T.plankB:T.plankC; ctx.fillRect(x,y,pw,len);
       ctx.fillStyle=T.seam; ctx.fillRect(x,y,pw,.07); y+=len; }
-    ctx.fillStyle=T.seam; ctx.fillRect(x,-3,.05,L+6);
+    ctx.fillStyle=T.seam; ctx.fillRect(x,bounds.y0,.05,bounds.y1-bounds.y0);
   }
-  const g=ctx.createLinearGradient(0,0,W,L);
+  const g=ctx.createLinearGradient(bounds.x0,bounds.y0,bounds.x1,bounds.y1);
   g.addColorStop(0,'rgba(255,240,215,.16)'); g.addColorStop(.5,'rgba(255,240,215,0)'); g.addColorStop(1,'rgba(60,30,10,.12)');
-  ctx.fillStyle=g; ctx.fillRect(-3,-3,W+6,L+6);
-  ctx.fillStyle='rgba(60,30,10,.16)';
-  ctx.fillRect(-3,-3,W+6,3); ctx.fillRect(-3,L,W+6,3); ctx.fillRect(-3,0,3,L); ctx.fillRect(W,0,3,L);
+  ctx.fillStyle=g; ctx.fillRect(bounds.x0,bounds.y0,bounds.x1-bounds.x0,bounds.y1-bounds.y0);
 }
 const showLogo=()=>state.full&&state.logoId!=='none'&&logoOk&&LOGO.naturalWidth>0;
 function drawCourt(){
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle=T.board; ctx.fillRect(0,0,cw,ch);
   setT();
-  if(T.plankA){ ctx.save(); ctx.beginPath(); ctx.rect(-3,-3,W+6,L+6); ctx.clip(); woodFloor(); ctx.restore(); }
-  else { ctx.fillStyle=T.floor; ctx.fillRect(0,0,W,L); }
+  const bounds=visibleBounds();
+  if(T.plankA){ woodFloor(bounds); }
+  else { ctx.fillStyle=T.floor; ctx.fillRect(bounds.x0,bounds.y0,bounds.x1-bounds.x0,bounds.y1-bounds.y0); }
+  // Las líneas siguen delimitando el terreno reglamentario; fuera es margen táctico.
   ctx.strokeStyle=T.line; ctx.lineWidth=Math.max(.16,1.6/s); ctx.globalAlpha=T.alpha;
   ctx.strokeRect(0,0,W,L);
   halfEnd();
@@ -552,7 +565,7 @@ function draw(){
   if(!cache.width) return;
   syncBall();
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.drawImage(cache,0,0);
-  setT(); ctx.save(); ctx.beginPath(); ctx.rect(-3,-3,W+6,L+6); ctx.clip();
+  setT(); ctx.save(); const bounds=visibleBounds(); ctx.beginPath(); ctx.rect(bounds.x0,bounds.y0,bounds.x1-bounds.x0,bounds.y1-bounds.y0); ctx.clip();
   state.strokes.forEach(drawStroke);
    for(const g of gestures.values())if(g.cur)drawStroke(g.cur);
    ctx.restore();
@@ -631,7 +644,12 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
    const [X,Y]=pos(e);
    if(g.type==='move'){
      const [x,y]=toL(X-g.dx,Y-g.dy);
-     g.t.x=clamp(x,-2,W+2); g.t.y=clamp(y,-2,L+2);
+     const bounds=visibleBounds(), ball=ballOf();
+     // Deja un radio libre para que ni la ficha ni su balón se corten en pantalla.
+     const attached=g.t.t==='o'&&ball?.h===g.t.id;
+     const radius=(rad()*(g.t.t==='b'?.7:1)+(attached?rad()*.9:0)+3)/s;
+     g.t.x=clamp(x,bounds.x0+radius,bounds.x1-radius);
+     g.t.y=clamp(y,bounds.y0+radius,bounds.y1-radius);
      if(g.cur){const p=g.cur.pts, last=p[p.length-1], [lx,ly]=toS(...last), [nx,ny]=toS(g.t.x,g.t.y);
        if(Math.hypot(nx-lx,ny-ly)>3)p.push([g.t.x,g.t.y]);}
      draw();
