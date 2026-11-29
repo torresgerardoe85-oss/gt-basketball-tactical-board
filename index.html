@@ -367,7 +367,7 @@ function layout(){
   L=state.full?94:47;
   // Reserva aproximadamente el radio de una ficha más espacio para agarrarla.
   // Los dos ejes se ajustan al espacio real para evitar márgenes enormes.
-  const margin=Math.min(26,Math.max(21,Math.min(cw,ch)*.035));
+  const margin=Math.min(42,Math.max(35,Math.min(cw,ch)*.058));
   const maxRatio=state.full?1.13:1; // una adaptación leve para el iPad apaisado
   const fit=(rotated)=>{
     const shortAvailable=(rotated?ch:cw)-2*margin;
