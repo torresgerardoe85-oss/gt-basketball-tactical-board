@@ -358,7 +358,7 @@ function commit(before){ if(before!==snap()){hist.push(before); if(hist.length>8
 let mode='move', dpr=1, s=1, ox=0, oy=0, horiz=false, L=47, cw=0, ch=0;
 // Área de salida: espacio REAL para una ficha fuera de cada línea.
 // Se escala toda la cancha sin deformar ni el centro ni los logos.
-const OUTSIDE_LANE=3.6;
+const OUTSIDE_LANE=4.4;
 function layout(){
   T=THEMES[state.theme]||THEMES.crema;
   const r=wrap.getBoundingClientRect(); cw=r.width; ch=r.height; dpr=window.devicePixelRatio||1;
