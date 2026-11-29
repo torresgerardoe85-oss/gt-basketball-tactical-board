@@ -355,26 +355,38 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 function snap(){return JSON.stringify(state)}
 function commit(before){ if(before!==snap()){hist.push(before); if(hist.length>80)hist.shift(); future.length=0; save();} syncUI(); }
 
-let mode='move', dpr=1, s=1, ox=0, oy=0, horiz=false, L=47, cw=0, ch=0;
-// Área de salida: espacio REAL para una ficha fuera de cada línea.
-// Se escala toda la cancha sin deformar ni el centro ni los logos.
-const OUTSIDE_LANE=4.4;
+let mode='move', dpr=1, s=1, sx=1, sy=1, ox=0, oy=0, horiz=false, L=47, cw=0, ch=0;
+// Las líneas de fondo y laterales son la referencia principal: el campo
+// ocupa casi toda la pantalla, con una banda útil para saques alrededor.
+// Las fichas y logos se renderizan por separado en píxeles, sin deformarse.
 function layout(){
   T=THEMES[state.theme]||THEMES.crema;
   const r=wrap.getBoundingClientRect(); cw=r.width; ch=r.height; dpr=window.devicePixelRatio||1;
   if(!cw||!ch) return;
   cv.width=Math.round(cw*dpr); cv.height=Math.round(ch*dpr);
   L=state.full?94:47;
-  const a=W+2*OUTSIDE_LANE, b=L+2*OUTSIDE_LANE;
-  const sv=Math.min(cw/a,ch/b), sh=Math.min(cw/b,ch/a);
-  horiz=sh>sv*1.05; s=horiz?sh:sv;
-  if(horiz){ox=(cw-L*s)/2; oy=(ch-W*s)/2;} else {ox=(cw-W*s)/2; oy=(ch-L*s)/2;}
+  // Reserva aproximadamente el radio de una ficha más espacio para agarrarla.
+  // Los dos ejes se ajustan al espacio real para evitar márgenes enormes.
+  const margin=Math.min(26,Math.max(21,Math.min(cw,ch)*.035));
+  const maxRatio=state.full?1.13:1; // una adaptación leve para el iPad apaisado
+  const fit=(rotated)=>{
+    const shortAvailable=(rotated?ch:cw)-2*margin;
+    const longAvailable=(rotated?cw:ch)-2*margin;
+    const shortMax=shortAvailable/W, longMax=longAvailable/L;
+    const shortScale=Math.min(shortMax,longMax*maxRatio);
+    const longScale=Math.min(longMax,shortMax*maxRatio);
+    return {rotated,shortScale,longScale,area:W*L*shortScale*longScale};
+  };
+  const normal=fit(false), rotated=fit(true), best=rotated.area>normal.area?rotated:normal;
+  horiz=best.rotated; sx=best.shortScale; sy=best.longScale; s=Math.min(sx,sy);
+  if(horiz){ox=(cw-L*sy)/2;oy=(ch-W*sx)/2;}
+  else{ox=(cw-W*sx)/2;oy=(ch-L*sy)/2;}
   cache.width=cv.width; cache.height=cv.height;
   ctx=cache.getContext('2d'); drawCourt(); ctx=mainCtx;
   draw();
 }
-const toS=(x,y)=>horiz?[ox+s*y,oy+s*(W-x)]:[ox+s*x,oy+s*y];
-const toL=(X,Y)=>horiz?[W-(Y-oy)/s,(X-ox)/s]:[(X-ox)/s,(Y-oy)/s];
+const toS=(x,y)=>horiz?[ox+sy*y,oy+sx*(W-x)]:[ox+sx*x,oy+sy*y];
+const toL=(X,Y)=>horiz?[W-(Y-oy)/sx,(X-ox)/sy]:[(X-ox)/sx,(Y-oy)/sy];
 // Rectángulo lógico visible: incluye el tabloncillo exterior, incluso en iPad
 // horizontal, y permite escribir y mover fichas en todas las zonas visibles.
 function visibleBounds(){
@@ -384,7 +396,7 @@ function visibleBounds(){
     y0:Math.min(...pts.map(p=>p[1])),y1:Math.max(...pts.map(p=>p[1]))
   };
 }
-function setT(){ if(horiz) ctx.setTransform(0,-s*dpr,s*dpr,0,ox*dpr,(oy+W*s)*dpr); else ctx.setTransform(s*dpr,0,0,s*dpr,ox*dpr,oy*dpr); }
+function setT(){ if(horiz) ctx.setTransform(0,-sx*dpr,sy*dpr,0,ox*dpr,(oy+W*sx)*dpr); else ctx.setTransform(sx*dpr,0,0,sy*dpr,ox*dpr,oy*dpr); }
 
 function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
 function halfEnd(){
