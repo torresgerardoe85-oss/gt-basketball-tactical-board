@@ -1,5 +1,5 @@
-/* GT Basketball · Tactical Board · offline cache v12 · tablet court and half court margins */
-const CACHE='gt-basketball-claude-base-v12';
+/* GT Basketball · Tactical Board · offline cache v13 · writing over all court logos */
+const CACHE='gt-basketball-claude-base-v13';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./brand.svg','./icon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);await cache.addAll(ASSETS);await self.skipWaiting();
