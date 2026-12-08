@@ -577,12 +577,14 @@ function draw(){
   if(!cache.width) return;
   syncBall();
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.drawImage(cache,0,0);
+  // Capas: cancha + logo central (cache), logos pequeños, escritura,
+  // fichas y balón. Ningún logo puede tapar un trazo del marcador.
+  drawSmallLogos();
   setT(); ctx.save(); const bounds=visibleBounds(); ctx.beginPath(); ctx.rect(bounds.x0,bounds.y0,bounds.x1-bounds.x0,bounds.y1-bounds.y0); ctx.clip();
   state.strokes.forEach(drawStroke);
    for(const g of gestures.values())if(g.cur)drawStroke(g.cur);
    ctx.restore();
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawSmallLogos();
   if(state.noTokens) return;
   const vis=state.tokens.filter(t=>state.showDef||t.t!=='d');
    const selected=new Set([...gestures.values()].filter(g=>g.type==='move').map(g=>g.t.id));
